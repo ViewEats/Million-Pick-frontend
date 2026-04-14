@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import dynamic from "next/dynamic";
 import { RestaurantInfo } from "@/types";
 import RestaurantCard from "@/components/RestaurantCard";
@@ -23,18 +23,15 @@ export default function Home() {
   const [error, setError] = useState<string | null>(null);
   const [hasSearched, setHasSearched] = useState(false);
 
-  const handleSearch = async (query: string) => {
+  const fetchRestaurants = async (query: string) => {
     setIsLoading(true);
     setError(null);
-    setRestaurants([]);
     setSelectedRestaurant(null);
-    setHasSearched(true);
-
     try {
       const res = await fetch(
         `/api/restaurants?query=${encodeURIComponent(query)}&maxResults=15`
       );
-      if (!res.ok) throw new Error("검색에 실패했습니다.");
+      if (!res.ok) throw new Error("데이터를 불러오지 못했습니다.");
       const data = await res.json();
       setRestaurants(data.restaurants);
     } catch (err) {
@@ -42,6 +39,23 @@ export default function Home() {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  useEffect(() => {
+    fetchRestaurants("");
+  }, []);
+
+  const handleSearch = async (query: string) => {
+    if (!query) {
+      setHasSearched(false);
+      setRestaurants([]);
+      setSelectedRestaurant(null);
+      setError(null);
+      return;
+    }
+    setHasSearched(true);
+    setRestaurants([]);
+    await fetchRestaurants(query);
   };
 
   const handleMarkerClick = useCallback((restaurant: RestaurantInfo) => {
@@ -66,7 +80,7 @@ export default function Home() {
       {/* Search */}
       <div className="bg-white border-b border-gray-100 px-6 py-4 shrink-0">
         <div className="max-w-screen-2xl mx-auto">
-          <SearchBar onSearch={handleSearch} isLoading={isLoading} />
+          <SearchBar onSearch={handleSearch} isLoading={isLoading} hasSearched={hasSearched} />
         </div>
       </div>
 
@@ -121,7 +135,7 @@ export default function Home() {
               </div>
             )}
 
-            {!isLoading && !hasSearched && (
+            {!isLoading && !hasSearched && restaurants.length === 0 && (
               <div className="flex flex-col items-center justify-center h-40 text-gray-400">
                 <span className="text-4xl mb-2">🔍</span>
                 <p className="text-sm">맛집을 검색해보세요</p>

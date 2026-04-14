@@ -5,6 +5,7 @@ import { useState } from "react";
 interface SearchBarProps {
   onSearch: (query: string) => void;
   isLoading: boolean;
+  hasSearched?: boolean;
 }
 
 const POPULAR_QUERIES = [
@@ -18,12 +19,16 @@ const POPULAR_QUERIES = [
   "삼겹살",
 ];
 
-export default function SearchBar({ onSearch, isLoading }: SearchBarProps) {
+export default function SearchBar({ onSearch, isLoading, hasSearched }: SearchBarProps) {
   const [query, setQuery] = useState("");
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (query.trim()) onSearch(query.trim());
+    if (query.trim()) {
+      onSearch(query.trim());
+    } else if (hasSearched) {
+      onSearch("");
+    }
   };
 
   return (
@@ -34,11 +39,11 @@ export default function SearchBar({ onSearch, isLoading }: SearchBarProps) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="음식 검색... (예: 스테이크, 라멘, 한식 맛집)"
-          className="flex-1 px-4 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100"
+          className="flex-1 px-4 py-2.5 rounded-xl border border-gray-200 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100"
         />
         <button
           type="submit"
-          disabled={isLoading || !query.trim()}
+          disabled={isLoading || (!query.trim() && !hasSearched)}
           className="px-5 py-2.5 bg-orange-500 hover:bg-orange-600 disabled:bg-gray-300 text-white text-sm font-semibold rounded-xl transition-colors"
         >
           {isLoading ? "검색 중..." : "검색"}

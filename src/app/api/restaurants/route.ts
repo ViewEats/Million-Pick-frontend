@@ -4,7 +4,7 @@ const SPRING_API_URL = process.env.SPRING_API_URL || "http://localhost:8080";
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
-  const query = searchParams.get("query") || "맛집";
+  const query = searchParams.get("query") ?? "";
   const maxResults = searchParams.get("maxResults") || "15";
 
   try {
