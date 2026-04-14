@@ -1,65 +1,154 @@
-import Image from "next/image";
+"use client";
+
+import { useState, useCallback } from "react";
+import dynamic from "next/dynamic";
+import { RestaurantInfo } from "@/types";
+import RestaurantCard from "@/components/RestaurantCard";
+import SearchBar from "@/components/SearchBar";
+
+const KakaoMap = dynamic(() => import("@/components/KakaoMap"), {
+  ssr: false,
+  loading: () => (
+    <div className="w-full h-full flex items-center justify-center bg-gray-100 rounded-lg">
+      <p className="text-gray-400 text-sm">지도 로딩 중...</p>
+    </div>
+  ),
+});
 
 export default function Home() {
+  const [restaurants, setRestaurants] = useState<RestaurantInfo[]>([]);
+  const [selectedRestaurant, setSelectedRestaurant] =
+    useState<RestaurantInfo | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [hasSearched, setHasSearched] = useState(false);
+
+  const handleSearch = async (query: string) => {
+    setIsLoading(true);
+    setError(null);
+    setRestaurants([]);
+    setSelectedRestaurant(null);
+    setHasSearched(true);
+
+    try {
+      const res = await fetch(
+        `/api/restaurants?query=${encodeURIComponent(query)}&maxResults=15`
+      );
+      if (!res.ok) throw new Error("검색에 실패했습니다.");
+      const data = await res.json();
+      setRestaurants(data.restaurants);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "오류가 발생했습니다.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleMarkerClick = useCallback((restaurant: RestaurantInfo) => {
+    setSelectedRestaurant(restaurant);
+  }, []);
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+    <div className="flex flex-col h-screen bg-gray-50">
+      {/* Header */}
+      <header className="bg-white border-b border-gray-200 px-6 py-4 shrink-0">
+        <div className="max-w-screen-2xl mx-auto flex items-center gap-6">
+          <div className="flex items-center gap-2">
+            <span className="text-2xl">🍽️</span>
+            <h1 className="text-xl font-bold text-orange-500">ViewEats</h1>
+          </div>
+          <p className="text-xs text-gray-400 hidden sm:block">
+            100만 조회수 이상 유튜브 맛집을 지도에서 찾아보세요
           </p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+      </header>
+
+      {/* Search */}
+      <div className="bg-white border-b border-gray-100 px-6 py-4 shrink-0">
+        <div className="max-w-screen-2xl mx-auto">
+          <SearchBar onSearch={handleSearch} isLoading={isLoading} />
         </div>
-      </main>
+      </div>
+
+      {/* Main Content */}
+      <div className="flex flex-1 overflow-hidden max-w-screen-2xl w-full mx-auto">
+        {/* Sidebar */}
+        <aside className="w-80 shrink-0 flex flex-col bg-white border-r border-gray-200 overflow-hidden">
+          <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-gray-700">
+              {isLoading
+                ? "검색 중..."
+                : hasSearched
+                ? `맛집 ${restaurants.length}곳`
+                : "검색 결과"}
+            </h2>
+            {restaurants.length > 0 && (
+              <span className="text-xs text-orange-500 font-medium">
+                100만+ 조회
+              </span>
+            )}
+          </div>
+
+          <div className="flex-1 overflow-y-auto p-3 space-y-3">
+            {isLoading && (
+              <div className="space-y-3">
+                {Array.from({ length: 5 }).map((_, i) => (
+                  <div
+                    key={i}
+                    className="rounded-xl border border-gray-100 overflow-hidden animate-pulse"
+                  >
+                    <div className="h-36 bg-gray-200" />
+                    <div className="p-3 space-y-2">
+                      <div className="h-3 bg-gray-200 rounded w-3/4" />
+                      <div className="h-3 bg-gray-200 rounded w-1/2" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {error && (
+              <div className="p-4 bg-red-50 rounded-xl text-red-600 text-sm">
+                {error}
+              </div>
+            )}
+
+            {!isLoading && !error && hasSearched && restaurants.length === 0 && (
+              <div className="flex flex-col items-center justify-center h-40 text-gray-400">
+                <span className="text-4xl mb-2">😔</span>
+                <p className="text-sm">위치를 찾을 수 있는 맛집이 없어요</p>
+                <p className="text-xs mt-1">다른 검색어를 시도해보세요</p>
+              </div>
+            )}
+
+            {!isLoading && !hasSearched && (
+              <div className="flex flex-col items-center justify-center h-40 text-gray-400">
+                <span className="text-4xl mb-2">🔍</span>
+                <p className="text-sm">맛집을 검색해보세요</p>
+                <p className="text-xs mt-1">100만 조회수 이상 영상을 분석합니다</p>
+              </div>
+            )}
+
+            {restaurants.map((restaurant) => (
+              <RestaurantCard
+                key={restaurant.videoId}
+                restaurant={restaurant}
+                isSelected={selectedRestaurant?.videoId === restaurant.videoId}
+                onClick={() => setSelectedRestaurant(restaurant)}
+              />
+            ))}
+          </div>
+        </aside>
+
+        {/* Map */}
+        <main className="flex-1 p-4">
+          <KakaoMap
+            restaurants={restaurants}
+            selectedRestaurant={selectedRestaurant}
+            onMarkerClick={handleMarkerClick}
+          />
+        </main>
+      </div>
     </div>
   );
 }
